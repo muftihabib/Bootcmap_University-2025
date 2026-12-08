@@ -4,13 +4,13 @@ Five data analysis and prediction projects, listed in the order they appear on t
 
 ## Quick links
 
-| # | Project | Dashboard | Notebook (HTML) | Notebook (.ipynb) | Data | Zip |
-|---|---------|-----------|-----------------|-------------------|------|-----|
-| 1 | Capstone 1: Bright Automotive Prediction | [Dashboard](docs/capstone-1/dashboard.html) | [View](docs/capstone-1/index.html) | [ipynb](docs/capstone-1/Bright_Automative_Prediction.ipynb) | [CSV](docs/capstone-1/bright_automotive_company.csv) | [zip](Capstone_Project_1.zip) |
-| 2 | Capstone 2: Airline Delay Cause | [Dashboard](docs/capstone-2/dashboard.html) | [View](docs/capstone-2/index.html) | [ipynb](docs/capstone-2/Airline_Delay_Cause.ipynb) | [CSV](docs/capstone-2/Airline_Delay_Cause.csv) | [zip](Capstone_project_2.zip) |
-| 3 | Labour Earning Prediction | [Dashboard](docs/labour-earning/dashboard.html) | [View](docs/labour-earning/index.html) | [ipynb](docs/labour-earning/LabourTrainingEvaluation.ipynb) | [CSV](docs/labour-earning/LabourTrainingEvaluationData.csv) | [zip](Labour_Earning_Prediction.zip) |
-| 4 | Viva Credit Analysis | [Dashboard](docs/viva-credit/dashboard.html) | [View](docs/viva-credit/index.html) | [ipynb](docs/viva-credit/Viva_credit_analysis.ipynb) | [CSV](docs/viva-credit/viva_credit.csv) | [zip](Viva_credit.zip) |
-| 5 | Zomato Country Analysis | [Dashboard](docs/zomato/dashboard.html) | [View](docs/zomato/index.html) | [ipynb](docs/zomato/ZomatoCountry.ipynb) | [CSV](docs/zomato/zomato.csv) | [zip](Zomato.zip) |
+| # | Project |
+|---|---------|
+| 1 | Capstone 1: Bright Automotive Prediction |
+| 2 | Capstone 2: Airline Delay Cause |
+| 3 | Labour Earning Prediction |
+| 4 | Viva Credit Analysis |
+| 5 | Zomato Country Analysis |
 
 Landing page for all projects: [docs/index.html](docs/index.html)
 
