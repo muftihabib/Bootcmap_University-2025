@@ -1,6 +1,8 @@
 # Bootcamp Projects
 
-Five data analysis and prediction projects, listed in the order they appear on the project landing page ([docs/index.html](docs/index.html)). Each project has an interactive dashboard, the Jupyter notebook (also exported as HTML), the dataset, and a zip of the original submission.
+Five data analysis and prediction projects, listed in the order they appear on the project landing page. Each project has an interactive dashboard, the Jupyter notebook (also exported as HTML), the dataset, and a zip of the original submission.
+
+**Tools used:** Python, Jupyter Notebook, pandas, numpy, matplotlib, seaborn, scikit-learn.
 
 ## Quick links
 
@@ -78,4 +80,4 @@ BOOTCAMP FILE/
 
 ## Running locally
 
-Open [docs/index.html](docs/index.html) in a browser. All links are relative, so they work from a local folder or any static host. To rerun the analysis, open the `.ipynb` files in Jupyter with pandas, numpy, matplotlib, seaborn and scikit-learn installed.
+To rerun the analysis, open the `.ipynb` files in Jupyter with pandas, numpy, matplotlib, seaborn and scikit-learn installed.
