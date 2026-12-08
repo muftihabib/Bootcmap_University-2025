@@ -18,16 +18,6 @@ This repository is a collection of five data analysis and prediction projects co
 
 **Skills shown:** data cleaning, outlier handling, exploratory data analysis, feature encoding and scaling, model building and evaluation, and dashboard presentation.
 
-## Quick links
-
-| # | Project |
-|---|---------|
-| 1 | Capstone 1: Bright Automotive Prediction |
-| 2 | Capstone 2: Airline Delay Cause |
-| 3 | Labour Earning Prediction |
-| 4 | Viva Credit Analysis |
-| 5 | Zomato Country Analysis |
-
 Landing page for all projects: [https://muftihabib.github.io/Bootcmap_University-2025/](https://muftihabib.github.io/Bootcmap_University-2025/)
 
 ---
