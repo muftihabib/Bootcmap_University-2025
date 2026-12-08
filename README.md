@@ -68,55 +68,14 @@ Landing page for all projects: [https://muftihabib.github.io/Bootcmap_University
 ## Repository layout
 
 ```
-Bootcmap_University-2025/
+BOOTCAMP FILE/
 ├── README.md
-├── Capstone_Project_1.zip
-├── Capstone_project_2.zip
-├── Labour_Earning_Prediction.zip
-├── Viva_credit.zip
-├── Zomato.zip
-├── docs/                                  GitHub Pages site
-│   ├── .nojekyll
-│   ├── index.html                         landing page
-│   ├── assets/
-│   │   ├── style.css
-│   │   └── app.js
-│   ├── capstone-1/
-│   │   ├── dashboard.html
-│   │   ├── index.html                     notebook (HTML)
-│   │   ├── Bright_Automative_Prediction.ipynb
-│   │   └── bright_automotive_company.csv
-│   ├── capstone-2/
-│   │   ├── dashboard.html
-│   │   ├── index.html
-│   │   ├── Airline_Delay_Cause.ipynb
-│   │   └── Airline_Delay_Cause.csv
-│   ├── labour-earning/
-│   │   ├── dashboard.html
-│   │   ├── index.html
-│   │   ├── LabourTrainingEvaluation.ipynb
-│   │   └── LabourTrainingEvaluationData.csv
-│   ├── viva-credit/
-│   │   ├── dashboard.html
-│   │   ├── index.html
-│   │   ├── Viva_credit_analysis.ipynb
-│   │   └── viva_credit.csv
-│   └── zomato/
-│       ├── dashboard.html
-│       ├── index.html
-│       ├── ZomatoCountry.ipynb
-│       ├── zomato.csv
-│       ├── Merge Data.csv
-│       └── Country-Code.xlsx
-└── _dashboard_src/                        scripts that build the dashboards
-    ├── build_data.py
-    ├── assemble.py
-    └── templates/
-        ├── capstone-1.html
-        ├── capstone-2.html
-        ├── labour-earning.html
-        ├── viva-credit.html
-        └── zomato.html
+├── *.zip                  original project submissions
+├── docs/                  published site (GitHub Pages ready, see .nojekyll)
+│   ├── index.html         landing page
+│   ├── assets/            shared style.css and app.js
+│   └── <project>/         dashboard.html, notebook index.html, .ipynb, data
+└── _dashboard_src/        build_data.py, assemble.py and templates that generate the dashboards
 ```
 
 ## Running locally
