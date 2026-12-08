@@ -81,7 +81,3 @@ BOOTCAMP FILE/
 │   └── <project>/         dashboard.html, notebook index.html, .ipynb, data
 └── _dashboard_src/        build_data.py, assemble.py and templates that generate the dashboards
 ```
-
-## Running locally
-
-To rerun the analysis, open the `.ipynb` files in Jupyter with pandas, numpy, matplotlib, seaborn and scikit-learn installed.
