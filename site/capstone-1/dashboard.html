@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capstone 1: Bright Automotive Prediction · Dashboard</title>
+<meta name="description" content="Does a customer's salary predict the price of the car they buy? Explore buyers, car makes and a simple price model.">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="../assets/app.js" defer></script>
+</head><body>
+<div class="top"><a class="back" href="../">← All projects</a>
+<div class="links"><a href="./">Notebook</a><a href="bright_automotive_company.csv">Data (CSV)</a></div></div>
+<header class="hero"><h1>Capstone 1: Bright Automotive Prediction</h1><p>Does a customer's salary predict the price of the car they buy? Explore buyers, car makes and a simple price model.</p></header>
+<main>
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Try the model</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Estimate a car price from salary</h3>
+    <p class="sub">Uses the notebook's linear regression (Total salary → Price). Treat it as a rough guide, the model explains only ~15% of price variation.</p>
+    <div class="pred">
+      <label for="sal">Total household salary: <b id="salv"></b></label>
+      <input type="range" id="sal">
+      <div>Estimated car price</div>
+      <div class="out" id="est"></div>
+      <div class="note">Typical error is about <b id="rmse"></b> either side (RMSE), so the estimate is wide.</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Total salary vs car price</h3>
+    <p class="sub">500 random customers with the fitted regression line.</p>
+    <div class="cv"><canvas id="c_scatter"></canvas></div>
+  </div>
+</div>
+
+<h2 class="sec">Who buys what</h2>
+<div class="grid">
+  <div class="card"><h3>Buyers by profession</h3><p class="sub">Number of customers</p><div class="cv"><canvas id="c_prof"></canvas></div></div>
+  <div class="card"><h3>Average car price by salary band</h3><p class="sub">Price rises with income, but gently</p><div class="cv"><canvas id="c_band"></canvas></div></div>
+  <div class="card"><h3>Car make: customers</h3><p class="sub">Number of customers per make</p><div class="cv"><canvas id="c_make"></canvas></div></div>
+  <div class="card"><h3>Car make: average price</h3><p class="sub">Average price paid per make</p><div class="cv"><canvas id="c_makeprice"></canvas></div></div>
+</div>
+
+<h2 class="sec">Distributions</h2>
+<div class="grid">
+  <div class="card"><h3>Car price distribution</h3><p class="sub">Customers per price range, up to the 99th percentile (<span id="p99"></span>). <span id="pover"></span> higher-priced customers are left out so the chart stays readable.</p><div class="cv"><canvas id="c_ph"></canvas></div></div>
+  <div class="card"><h3>Total salary distribution</h3><p class="sub">Customers per salary range</p><div class="cv"><canvas id="c_sh"></canvas></div></div>
+</div>
+
+
+</main>
+<footer>Figures are computed from the project's CSV using the same cleaning steps as the notebook. Model scores are the ones recorded in the notebook.</footer>
+<script>window.addEventListener('DOMContentLoaded',function(){
+
+const D = {"rows":1581,"cols":14,"avg_price":35948.0,"avg_salary":79626.0,"corr":0.258,"r2":0.1513,"rmse":12118.0,"coef":0.2192,"intercept":18468.63,"xmin":30000.0,"xmax":171000.0,"scatter":[[77800,43000],[95200,54000],[34300,28000],[114600,48000],[68900,59000],[85300,31000],[109300,25000],[63000,31000],[91700,22000],[85100,54000],[71000,28000],[67000,69000],[95900,27000],[85400,27000],[78600,20000],[68800,19000],[54700,52000],[40800,51000],[100400,46000],[61000,39000],[98100,32000],[62300,32000],[90900,25000],[54900,25000],[89400,61000],[63200,34000],[34900,26000],[64300,23000],[49200,54000],[95900,28000],[164700,68000],[142400,55000],[56200,20000],[98200,52000],[119900,46000],[57100,45000],[95200,43000],[78700,68000],[73500,35000],[101100,28000],[74400,20000],[85400,41000],[52500,49000],[124800,34000],[83700,24000],[80300,29000],[59300,21000],[65800,25000],[36900,24000],[138000,63000],[59600,31000],[77200,39000],[80400,33000],[59200,21000],[94700,54000],[75800,19000],[60200,48000],[86300,24000],[59800,45000],[80900,31000],[79400,21000],[50900,33000],[92100,69000],[60400,18000],[69800,27000],[39600,24000],[53800,18000],[55300,29000],[161100,62000],[63700,23000],[75200,64000],[47300,20000],[85900,19000],[90200,57000],[94300,18000],[81100,49000],[56400,25000],[91400,19000],[78100,30000],[33000,22000],[71300,31000],[120100,43000],[62900,22000],[85300,32000],[79700,63000],[107200,18000],[97800,52000],[63800,32000],[70900,20000],[105600,39000],[73400,45000],[117600,57000],[55900,29000],[64400,32000],[81000,22000],[100900,38000],[99200,38000],[113800,56000],[104800,34000],[78100,65000],[165600,67000],[84100,25000],[96500,32000],[110200,57000],[85200,31000],[40000,24000],[121100,43000],[56300,52000],[66100,31000],[43900,53000],[79600,54000],[88500,28000],[106700,23000],[102600,50000],[56600,29000],[32900,30000],[65100,25000],[80100,32000],[112800,32000],[82500,32000],[81500,25000],[111300,21000],[90100,29000],[63900,46000],[124700,39000],[57700,53000],[65000,25000],[95900,24000],[90400,21000],[64900,35000],[71400,63000],[89900,62000],[64800,32000],[38600,22000],[82700,61000],[63200,27000],[100700,46000],[51100,25000],[61500,37000],[77400,22000],[95900,29000],[72000,70000],[80900,20000],[74500,49000],[104200,50000],[52700,18000],[83700,36000],[63800,41000],[56100,31000],[53300,33000],[66300,22000],[75200,44000],[43700,28000],[75000,26000],[65200,31000],[102800,19000],[39300,25000],[78100,52000],[55800,55000],[86600,23000],[118600,31000],[107100,69000],[75300,47000],[80600,30000],[70100,68000],[36500,33000],[50900,26000],[119200,37000],[57800,31000],[104300,42000],[105300,22000],[101700,33000],[58000,19000],[121000,30000],[39500,51000],[127000,68000],[60700,19000],[95200,32000],[86200,28000],[76000,23000],[63800,25000],[81900,24000],[34700,20000],[126200,59000],[60400,23000],[99600,30000],[120000,24000],[32300,28000],[99300,31000],[59500,33000],[100700,22000],[121200,47000],[95300,28000],[93200,30000],[64000,51000],[65800,32000],[69600,57000],[71500,23000],[50900,29000],[36300,31000],[94500,18000],[69600,32000],[85100,35000],[73500,21000],[128200,55000],[65400,45000],[103600,21000],[73600,20000],[31100,18000],[65900,28000],[98100,51000],[99400,45000],[65500,46000],[109400,47000],[94300,43000],[53800,27000],[52900,18000],[159000,54000],[142400,61000],[52200,28000],[83100,23000],[38600,21000],[57700,35000],[124800,38000],[80600,23000],[100800,62000],[128700,52000],[142800,61000],[54700,31000],[78000,59000],[70400,49000],[66800,22000],[75600,23000],[110000,28000],[55700,36000],[34000,19000],[81700,20000],[81800,33000],[31200,18000],[170400,69000],[85900,51000],[87600,48000],[58300,52000],[105500,33000],[67000,27000],[121200,69000],[72600,20000],[58700,27000],[57100,23000],[91700,24000],[57300,29000],[82500,44000],[103400,34000],[32500,26000],[78700,22000],[56000,33000],[85600,22000],[109700,45000],[81800,52000],[58300,30000],[98100,28000],[107100,33000],[78000,32000],[40800,52000],[85200,53000],[82000,26000],[62900,33000],[55900,32000],[42600,30000],[58700,24000],[31800,31000],[111300,36000],[64900,35000],[65800,33000],[87400,31000],[122200,35000],[55900,30000],[79700,20000],[131900,55000],[62900,52000],[57900,41000],[58000,18000],[94300,28000],[97200,38000],[88600,23000],[50100,23000],[76700,21000],[89500,33000],[64900,21000],[91200,35000],[60200,19000],[69900,21000],[35300,20000],[79300,33000],[102100,39000],[52000,19000],[41600,48000],[100200,43000],[79900,20000],[39100,51000],[79000,19000],[73400,48000],[101100,30000],[58400,32000],[97000,31000],[50400,51000],[120800,37000],[58500,26000],[38400,25000],[54400,29000],[67500,23000],[171000,69000],[124300,43000],[92100,19000],[85700,29000],[74800,55000],[60900,20000],[59200,52000],[44700,51000],[73400,33000],[78600,50000],[78100,55000],[67500,55000],[96800,23000],[101100,33000],[58000,44000],[75800,22000],[99400,24000],[99500,33000],[99400,27000],[73600,31000],[101000,32000],[153500,55000],[39700,23000],[58400,40000],[103000,34000],[61000,55000],[57300,22000],[104100,27000],[65400,23000],[94100,32000],[93200,23000],[54300,27000],[60500,29000],[97100,18000],[67600,28000],[39200,18000],[118100,69000],[38100,51000],[42200,41000],[83300,52000],[96000,27000],[107200,24000],[84900,41000],[52500,26000],[62700,26000],[94700,32000],[63300,26000],[38900,32000],[73500,51000],[51000,30000],[59900,23000],[88700,64000],[68800,28000],[61200,43000],[74100,68000],[79000,50000],[83800,25000],[67400,18000],[65900,25000],[117300,40000],[51300,20000],[108700,23000],[76900,53000],[71800,54000],[52500,18000],[101100,52000],[99200,27000],[105400,29000],[42300,31000],[98200,22000],[101600,47000],[100200,23000],[64500,29000],[58100,29000],[77400,62000],[104800,44000],[81200,44000],[78400,60000],[62900,31000],[55300,23000],[84900,25000],[140800,65000],[103700,39000],[76900,29000],[86400,22000],[63800,32000],[85900,18000],[71300,20000],[71300,42000],[87100,62000],[51400,20000],[169300,66000],[58000,33000],[98600,31000],[67200,20000],[82200,58000],[116000,43000],[83100,24000],[54700,18000],[117400,41000],[157700,58000],[68600,18000],[57900,23000],[81500,30000],[60800,32000],[81600,22000],[113500,46000],[90700,50000],[88900,54000],[74000,45000],[87300,20000],[89600,26000],[62200,42000],[58100,30000],[68400,32000],[59500,43000],[76400,45000],[103500,39000],[62200,23000],[38200,22000],[76700,51000],[109500,25000],[84000,54000],[56000,43000],[91900,22000],[67900,33000],[79800,30000],[103900,29000],[53200,26000],[90400,27000],[113300,35000],[113000,65000],[98400,25000],[43100,42000],[60200,27000],[100900,32000],[143100,54000],[34000,25000],[59100,36000],[54900,35000],[94700,22000],[98100,54000],[74300,28000],[64100,20000],[59900,19000],[32200,19000],[62300,20000],[36000,33000],[88500,60000],[58100,18000],[107400,22000],[44800,50000],[73800,24000],[93800,33000],[81200,58000],[84100,36000],[38900,53000],[94200,22000],[78900,30000],[62800,49000],[64400,24000],[62500,40000],[31500,31000],[100600,36000],[93100,30000],[85600,26000],[121800,51000],[66900,23000],[83600,50000],[81000,26000],[76300,36000],[77700,21000],[65600,29000],[46000,26000],[118000,35000],[77000,33000],[72500,30000],[90100,54000],[98800,28000],[139500,55000],[72900,32000],[45000,20000],[36800,31000],[62300,32000],[65300,31000],[84700,59000],[59200,50000],[89400,29000],[63300,43000]],"prof":{"labels":["Salaried","Business","Unknown"],"values":[890,685,6]},"make":{"labels":["Sedan","Hatchback","SUV","Unknown"],"values":[702,582,295,2]},"make_price":{"labels":["Hatchback","SUV","Sedan","Unknown"],"values":[26474,57682,34604,59000]},"prof_price":{"labels":["Business","Salaried","Unknown"],"values":[33353,37803,57000]},"gender":{"labels":["Male","Female"],"values":[1199,329]},"sal_price":{"labels":["<40k","40-60k","60-80k","80-100k","100-120k","120k+"],"values":[28422,32478,34132,34401,42244,54124]},"edu_price":{"labels":["Graduate","Post Graduate"],"values":[35908,35973]},"price_hist":{"edges":[0.0,5666.67,11333.33,17000.0,22666.67,28333.33,34000.0,39666.67,45333.33,51000.0,56666.67,62333.33,68000.0],"counts":[1,0,0,255,357,333,116,104,117,136,85,63]},"price_p99":68000.0,"price_max":680000.0,"price_over":14,"sal_hist":{"edges":[30000.0,41750.0,53500.0,65250.0,77000.0,88750.0,100500.0,112250.0,124000.0,135750.0,147500.0,159250.0,171000.0],"counts":[102,105,300,261,291,210,147,100,25,13,11,16]},"missing":{"Gender":53,"Profession":6,"Salary":13,"Partner_salary":106},"age_mean":32.0};
+const S = C.s;
+const salaried = D.prof.values[D.prof.labels.indexOf('Salaried')] || 0;
+const share = Math.round(salaried / D.rows * 100);
+kpis('kpis', [
+  { l: 'Customers', v: fmt.int(D.rows), s: D.cols + ' columns' },
+  { l: 'Avg car price', v: fmt.int(D.avg_price) },
+  { l: 'Avg total salary', v: fmt.int(D.avg_salary) },
+  { l: 'Salary ↔ price corr.', v: D.corr, s: 'weak positive' },
+  { l: 'Model R²', v: fmt.pct(D.r2 * 100), s: 'linear regression' }
+]);
+const miss = Object.entries(D.missing).map(([k, v]) => k + ' (' + v + ')').join(', ');
+qa('qa', [
+  ['Does a higher salary mean a pricier car?', 'Only <b>weakly</b>. Correlation is <b>' + D.corr + '</b>; salary explains about <b>' + fmt.pct(D.r2 * 100) + '</b> of the variation in price. Income matters, but it is not the whole story.'],
+  ['Who are the buyers?', '<b>' + share + '%</b> are salaried professionals, the largest group, so marketing can target them first.'],
+  ['How good is the prediction model?', 'Linear regression on 80/20 split gives <b>R² = ' + fmt.pct(D.r2 * 100) + '</b> and RMSE ≈ <b>' + fmt.int(D.rmse) + '</b>. Low predictive power: it needs richer features or a stronger model.'],
+  ['What data problems were fixed?', 'Missing values: ' + miss + '. Typos in Gender (<i>Femal, Femle</i> → Female) were corrected and outliers filtered using the IQR rule.']
+]);
+
+// predictor
+const sal = document.getElementById('sal');
+sal.min = 30000; sal.max = 200000; sal.step = 1000; sal.value = Math.round(D.avg_salary / 1000) * 1000;
+document.getElementById('rmse').textContent = fmt.int(D.rmse);
+function upd() {
+  const v = +sal.value; document.getElementById('salv').textContent = fmt.int(v);
+  document.getElementById('est').textContent = fmt.int(Math.max(0, D.coef * v + D.intercept));
+}
+sal.oninput = upd; upd();
+document.getElementById('p99').textContent = fmt.int(D.price_p99); document.getElementById('pover').textContent = D.price_over;
+
+// scatter + line
+mk('c_scatter', {
+  type: 'scatter',
+  data: { datasets: [
+    { label: 'Customers', data: D.scatter.map(p => ({ x: p[0], y: p[1] })), backgroundColor: S[0] + '99', pointRadius: 3 },
+    { label: 'Regression line', type: 'line', data: [{ x: D.xmin, y: D.coef * D.xmin + D.intercept }, { x: D.xmax, y: D.coef * D.xmax + D.intercept }], borderColor: S[1], borderWidth: 2.5, pointRadius: 0 }
+  ] },
+  options: { scales: { x: axis('Total salary', { ticks: { callback: v => fmt.short(v) } }), y: axis('Car price', { ticks: { callback: v => fmt.short(v) } }) } }
+});
+mk('c_prof', { type: 'bar', data: { labels: D.prof.labels, datasets: [{ label: 'Customers', data: D.prof.values, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null) } } });
+mk('c_band', { type: 'bar', data: { labels: D.sal_price.labels, datasets: [{ label: 'Avg price', data: D.sal_price.values, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true } }, scales: { x: axis('Total salary band', { grid: { display: false } }), y: axis(null, { ticks: { callback: v => fmt.short(v) } }) } } });
+mk('c_make', { type: 'bar', data: { labels: D.make.labels, datasets: [{ label: 'Customers', data: D.make.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null), y: axis(null, { grid: { display: false } }) } } });
+mk('c_makeprice', { type: 'bar', data: { labels: D.make_price.labels, datasets: [{ label: 'Avg price', data: D.make_price.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true } }, scales: { x: axis(null, { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false } }) } } });
+mk('c_ph', { type: 'bar', data: { labels: histLabels(D.price_hist), datasets: [{ label: 'Customers', data: D.price_hist.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Car price', { grid: { display: false } }), y: axis(null) } } });
+mk('c_sh', { type: 'bar', data: { labels: histLabels(D.sal_hist), datasets: [{ label: 'Customers', data: D.sal_hist.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Total salary', { grid: { display: false } }), y: axis(null) } } });
+
+});</script>
+</body></html>

@@ -1,0 +1,107 @@
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Who defaults?</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Default rate by segment</h3>
+    <p class="sub">% of customers who defaulted next month, within each group. The dashed line is the overall rate.</p>
+    <div class="controls"><label>Segment by</label><div id="segSeg"></div></div>
+    <div class="cv tall"><canvas id="c_seg"></canvas></div>
+    <p class="sub" style="margin-top:8px">Last payment status: −2 / −1 = paid on time or no use, 0 = revolving credit, 1 to 8 = months of payment delay.</p>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Class balance</h3><p class="sub">Customers who did and did not default</p><div class="cv short"><canvas id="c_cls"></canvas></div></div>
+  <div class="card"><h3>Customers per segment</h3><p class="sub">Group sizes for the selected segment</p><div class="cv short"><canvas id="c_cnt"></canvas></div></div>
+</div>
+
+<h2 class="sec">Model results</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Which model should we choose?</h3>
+    <p class="sub">Two models were trained with balanced class weights (80/20 split). The right choice depends on the business priority.</p>
+    <div class="controls"><label>Priority</label><div id="prioSeg"></div></div>
+    <div id="verdict" class="note"></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Logistic regression</h3><p class="sub">Confusion matrix on 6,000 test customers</p><div id="cm_lr"></div></div>
+  <div class="card"><h3>Random forest</h3><p class="sub">Confusion matrix on 6,000 test customers</p><div id="cm_rf"></div></div>
+  <div class="card"><h3>Metric comparison (defaulter class)</h3><p class="sub">Higher is better. Random forest is more accurate overall, logistic regression catches more defaulters.</p><div class="cv"><canvas id="c_cmp"></canvas></div></div>
+  <div class="card"><h3>What drives the random forest?</h3><p class="sub">Top 10 feature importances</p><div class="cv"><canvas id="c_fi"></canvas></div></div>
+</div>
+<div class="note" style="margin-top:16px"><b>Next step suggested in the notebook:</b> try SMOTE with random forest, or XGBoost, for a better balance between catching defaulters and avoiding false alarms.</div>
+
+<script>
+const D = /*DATA*/;
+const S = C.s;
+// Model results as recorded in the notebook output
+const NB = {
+  lr: { cm: [[3227, 1460], [466, 847]], acc: 68, rec: 65, prec: 37, f1: 0.47, auc: 0.667 },
+  rf: { cm: [[4458, 229], [866, 447]], acc: 82, rec: 34, prec: 66, f1: 0.45, auc: 0.646 }
+};
+const worstPay = D.pay0.labels.map((l, i) => [l, D.pay0.rate[i], D.pay0.count[i]]).filter(x => x[2] > 100).sort((a, b) => b[1] - a[1])[0];
+kpis('kpis', [
+  { l: 'Customers', v: fmt.int(D.rows), s: D.cols + ' columns' },
+  { l: 'Default rate', v: fmt.pct(D.default_rate), s: fmt.int(D.defaults) + ' defaulted' },
+  { l: 'Avg credit limit', v: fmt.int(D.avg_limit) },
+  { l: 'Avg age', v: D.avg_age },
+  { l: 'Best accuracy', v: NB.rf.acc + '%', s: 'random forest' }
+]);
+qa('qa', [
+  ['How common is default?', '<b>' + fmt.pct(D.default_rate) + '</b> of customers (' + fmt.int(D.defaults) + ' of ' + fmt.int(D.rows) + ') defaulted next month, so the classes are imbalanced (about 78 / 22).'],
+  ['What is the strongest warning sign?', 'Past payment status. Customers whose last status (<code>pay_0</code>) was <b>' + worstPay[0] + '</b> defaulted at <b>' + fmt.pct(worstPay[1], 0) + '</b>. It is also the top feature in the random forest.'],
+  ['Which model is better?', 'It depends. <b>Logistic regression</b> finds more defaulters (recall 65%) but raises many false alarms (precision 37%). <b>Random forest</b> is more accurate (82%) and more precise (66%) but misses most defaulters (recall 34%).'],
+  ['Was the data clean?', 'Yes: no missing values and no duplicates. Outliers in credit limit, bill amounts and payment amounts were capped with the IQR rule.']
+]);
+
+// segment chart
+const segs = [['pay0', 'Last payment status'], ['age', 'Age'], ['limit', 'Credit limit'], ['education', 'Education'], ['marriage', 'Marriage'], ['sex', 'Sex']];
+let sc, cc;
+seg('segSeg', segs, k => {
+  const d = D[k];
+  const line = { label: 'Overall ' + D.default_rate + '%', type: 'line', data: d.labels.map(() => D.default_rate), borderColor: S[1], borderDash: [6, 4], borderWidth: 2, pointRadius: 0 };
+  if (!sc) {
+    sc = mk('c_seg', { type: 'bar', data: { labels: d.labels, datasets: [{ label: 'Default rate (%)', data: d.rate, backgroundColor: S[0] }, line] },
+      options: { plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { beginAtZero: true, ticks: { callback: v => v + '%' } }) } } });
+    cc = mk('c_cnt', { type: 'bar', data: { labels: d.labels, datasets: [{ label: 'Customers', data: d.count, backgroundColor: S[0] }] },
+      options: { plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { ticks: { callback: v => fmt.short(v) } }) } } });
+  } else {
+    sc.data.labels = d.labels; sc.data.datasets[0].data = d.rate; sc.data.datasets[1] = line; sc.update();
+    cc.data.labels = d.labels; cc.data.datasets[0].data = d.count; cc.update();
+  }
+});
+mk('c_cls', { type: 'doughnut', data: { labels: ['No default', 'Default'], datasets: [{ data: [D.rows - D.defaults, D.defaults], backgroundColor: [S[0], S[1]] }] },
+  options: { plugins: { tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt.int(c.raw) + ' (' + fmt.pct(c.raw / D.rows * 100) + ')' } } } } });
+
+// confusion matrices
+function cm(id, m) {
+  const t = m[0][0] + m[0][1] + m[1][0] + m[1][1];
+  const cell = (v, ok, txt) => '<div class="c" style="background:' + (ok ? 'var(--s1)' : 'var(--chip)') + ';color:' + (ok ? '#fff' : 'var(--text)') + '">' + fmt.int(v) + '<small>' + txt + ' · ' + fmt.pct(v / t * 100, 0) + '</small></div>';
+  document.getElementById(id).innerHTML = '<div class="cm"><div></div><div class="h">Predicted: no default</div><div class="h">Predicted: default</div>' +
+    '<div class="rl">Actual: no default</div>' + cell(m[0][0], true, 'correct') + cell(m[0][1], false, 'false alarm') +
+    '<div class="rl">Actual: default</div>' + cell(m[1][0], false, 'missed') + cell(m[1][1], true, 'caught') + '</div>';
+}
+cm('cm_lr', NB.lr.cm); cm('cm_rf', NB.rf.cm);
+
+mk('c_cmp', { type: 'bar', data: { labels: ['Accuracy %', 'Recall %', 'Precision %', 'F1 ×100', 'ROC-AUC ×100'], datasets: [
+  { label: 'Logistic regression', data: [NB.lr.acc, NB.lr.rec, NB.lr.prec, NB.lr.f1 * 100, NB.lr.auc * 100], backgroundColor: S[0] },
+  { label: 'Random forest', data: [NB.rf.acc, NB.rf.rec, NB.rf.prec, NB.rf.f1 * 100, NB.rf.auc * 100], backgroundColor: S[1] }] },
+  options: { plugins: { valueLabels: { show: true, multi: true, format: v => Math.round(v) } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { beginAtZero: true, max: 100 }) } } });
+const fi = D.fi_rf;
+mk('c_fi', { type: 'bar', data: { labels: fi.labels, datasets: [{ label: 'Importance', data: fi.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v.toFixed(3) } }, scales: { x: axis(null, { beginAtZero: true }), y: axis(null, { grid: { display: false }, reverse: false }) } } });
+
+seg('prioSeg', [['recall', 'Catch as many defaulters as possible'], ['precision', 'Avoid false alarms'], ['accuracy', 'Best overall accuracy']], p => {
+  const v = document.getElementById('verdict');
+  const t = {
+    recall: '<b>Choose logistic regression.</b> It catches <b>65%</b> of defaulters (random forest: 34%). The cost is more false alarms: only 37% of customers it flags actually default.',
+    precision: '<b>Choose random forest.</b> When it flags a customer, it is right <b>66%</b> of the time (logistic regression: 37%), but it misses 66% of real defaulters.',
+    accuracy: '<b>Choose random forest.</b> <b>82%</b> of all predictions are correct vs 68%. Remember that 78% of customers do not default, so accuracy alone flatters a cautious model.'
+  };
+  v.innerHTML = t[p];
+});
+</script>

@@ -1,0 +1,126 @@
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Delays over time</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Monthly delayed flights</h3>
+    <p class="sub">Flights arriving 15+ minutes late, per month. Pick a carrier to compare with the total.</p>
+    <div class="controls"><label for="carrierSel">Carrier</label><select id="carrierSel"></select></div>
+    <div class="cv tall"><canvas id="c_month"></canvas></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Delay rate by month of year</h3><p class="sub">% of flights delayed 15+ min, all years combined</p><div class="cv"><canvas id="c_season"></canvas></div></div>
+  <div class="card"><h3>Delay and cancellation rate by year</h3><p class="sub">% of arriving flights</p><div class="cv"><canvas id="c_year"></canvas></div></div>
+</div>
+
+<h2 class="sec">Why flights are delayed</h2>
+<div class="grid">
+  <div class="card"><h3>Root cause: share of delayed flights</h3><p class="sub">Delay counts attributed to each cause</p><div class="cv"><canvas id="c_cause"></canvas></div></div>
+  <div class="card"><h3>Root cause: delay minutes</h3><p class="sub">Total minutes lost per cause</p><div class="cv"><canvas id="c_causemin"></canvas></div></div>
+</div>
+
+<h2 class="sec">Carriers and airports</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Carrier scorecard</h3>
+    <p class="sub">Click a column header to sort.</p>
+    <div class="tblwrap" style="max-height:420px" id="t_car"></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Average delay per record by carrier</h3><p class="sub">Mean of <code>arr_delay</code> per row (minutes), as in the notebook</p><div class="cv tall"><canvas id="c_carrier"></canvas></div></div>
+  <div class="card">
+    <h3>Airports by delay rate</h3>
+    <p class="sub">Airports with 20,000+ flights</p>
+    <div class="controls"><div id="apSeg"></div></div>
+    <div class="cv tall"><canvas id="c_airport"></canvas></div>
+  </div>
+</div>
+
+<h2 class="sec">What drives the total delay?</h2>
+<div class="grid">
+  <div class="card"><h3>Correlation with total arrival delay</h3><p class="sub">Pearson correlation with <code>arr_delay</code></p><div class="cv"><canvas id="c_corr"></canvas></div></div>
+  <div class="card">
+    <h3>Prediction model</h3>
+    <p class="sub">Linear regression predicting delayed-flight count (<code>arr_del15</code>)</p>
+    <div class="kpis" id="modelK" style="grid-template-columns:1fr 1fr"></div>
+    <div class="note warn"><b>Read this with care:</b> the delay-cause counts (carrier, weather, NAS, security, late aircraft) add up to the delayed-flight count, so a near-perfect score is expected by construction. It shows the causes explain the total, not that future delays can be forecast.</div>
+  </div>
+</div>
+
+<script>
+const D = /*DATA*/;
+const S = C.s;
+const worst = D.carriers.filter(c => c.flights > 500000).sort((a, b) => b.delay_pct - a.delay_pct);
+const causeTot = D.cause_ct.reduce((a, b) => a + b, 0);
+const ci = D.cause_ct.indexOf(Math.max(...D.cause_ct));
+const peakM = D.season.indexOf(Math.max(...D.season));
+const lowM = D.season.indexOf(Math.min(...D.season));
+const mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+kpis('kpis', [
+  { l: 'Records', v: fmt.int(D.rows), s: D.years + ' · ' + D.carriers_n + ' carriers · ' + D.airports_n + ' airports' },
+  { l: 'Flights', v: fmt.short(D.flights) },
+  { l: 'Delayed 15+ min', v: fmt.pct(D.delay_pct), s: fmt.short(D.delayed) + ' flights' },
+  { l: 'Cancelled', v: fmt.pct(D.cancel_pct, 2) },
+  { l: 'Top cause', v: D.cause_names[ci], s: fmt.pct(D.cause_ct[ci] / causeTot * 100, 0) + ' of delays' }
+]);
+qa('qa', [
+  ['What is the main cause of delays?', '<b>' + D.cause_names[ci] + '</b> accounts for ' + fmt.pct(D.cause_ct[ci] / causeTot * 100, 0) + ' of delayed flights. Security delays are almost negligible.'],
+  ['Which carriers are the least punctual?', 'Among carriers with 500k+ flights, <b>' + worst[0].name + '</b> has the highest delay rate (' + fmt.pct(worst[0].delay_pct) + ') and <b>' + worst[worst.length - 1].name + '</b> the lowest (' + fmt.pct(worst[worst.length - 1].delay_pct) + '). The notebook\'s chart (average minutes per record) puts Southwest and American on top, but that is mostly because they have far more flights in each record. Per flight, the fairer view is in the scorecard.'],
+  ['When are delays worst?', '<b>' + mn[peakM] + '</b> has the highest delay rate (' + fmt.pct(D.season[peakM]) + ') and <b>' + mn[lowM] + '</b> the lowest (' + fmt.pct(D.season[lowM]) + ').'],
+  ['What data cleaning was needed?', 'Missing numeric values (' + D.missing_before.arr_del15 + ' in <code>arr_del15</code>, ' + D.missing_before.other_cols + ' in other columns) were filled with the median. No duplicate rows. Outliers in delay columns were removed with the IQR rule before modelling.'],
+  ['How well does the model fit?', 'Linear regression R² = <b>0.9953</b>, MSE 0.457 on the test set (see the caveat in the model card below).']
+]);
+
+// monthly line with carrier selector
+const sel = document.getElementById('carrierSel');
+sel.innerHTML = '<option value="">All carriers (total)</option>' + Object.keys(D.monthly_by_carrier).map(n => '<option>' + esc(n) + '</option>').join('');
+const monthChart = mk('c_month', {
+  type: 'line',
+  data: { labels: D.dates, datasets: [{ label: 'All carriers', data: D.monthly_total, borderColor: S[0], backgroundColor: S[0] + '22', fill: true }] },
+  options: { interaction: { mode: 'index', intersect: false }, scales: { x: axis(null, { ticks: { maxTicksLimit: 10 }, grid: { display: false } }), y: axis('Delayed flights', { ticks: { callback: v => fmt.short(v) } }) } }
+});
+sel.onchange = () => {
+  const ds = [monthChart.data.datasets[0]];
+  if (sel.value) ds.push({ label: sel.value, data: D.monthly_by_carrier[sel.value], borderColor: S[1], borderWidth: 2, pointRadius: 0, tension: .25 });
+  monthChart.data.datasets = ds; monthChart.options.plugins.legend.display = ds.length > 1; monthChart.update();
+};
+mk('c_season', { type: 'bar', data: { labels: mn, datasets: [{ label: 'Delay rate %', data: D.season, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { ticks: { callback: v => v + '%' }, beginAtZero: true }) } } });
+mk('c_year', { type: 'line', data: { labels: D.yearly.years, datasets: [
+  { label: 'Delayed 15+ min (%)', data: D.yearly.delay_pct, borderColor: S[0], pointRadius: 3 },
+  { label: 'Cancelled (%)', data: D.yearly.cancel_pct, borderColor: S[1], pointRadius: 3 }] },
+  options: { interaction: { mode: 'index', intersect: false }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { beginAtZero: true, ticks: { callback: v => v + '%' } }) } } });
+mk('c_cause', { type: 'doughnut', data: { labels: D.cause_names, datasets: [{ data: D.cause_ct, backgroundColor: S.slice(0, 5) }] },
+  options: { plugins: { tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt.int(c.raw) + ' (' + fmt.pct(c.raw / causeTot * 100) + ')' } } } } });
+mk('c_causemin', { type: 'bar', data: { labels: D.cause_names, datasets: [{ label: 'Delay minutes', data: D.cause_min, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true } }, scales: { x: axis(null, { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false } }) } } });
+
+table('t_car', [
+  { h: 'Carrier' }, { h: 'Flights', n: 1, f: fmt.int }, { h: 'Delayed %', n: 1, f: v => fmt.dec(v) + '%' },
+  { h: 'Cancelled %', n: 1, f: v => fmt.dec(v, 2) + '%' }, { h: 'Delay min / flight', n: 1, f: v => fmt.dec(v) }, { h: 'Avg delay / record (min)', n: 1, f: fmt.int }
+], D.carriers.map(c => [c.name, c.flights, c.delay_pct, c.cancel_pct, c.min_per_flight, c.avg_delay_rec]), { sort: 1, dir: -1 });
+
+const car = D.carriers.slice().sort((a, b) => a.avg_delay_rec - b.avg_delay_rec);
+mk('c_carrier', { type: 'bar', data: { labels: car.map(c => c.name), datasets: [{ label: 'Avg delay (min)', data: car.map(c => c.avg_delay_rec), backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis('Minutes', { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false }, ticks: { font: { size: 11 } } }) } } });
+
+let apChart;
+seg('apSeg', [['ap_worst', 'Most delayed'], ['ap_best', 'Most punctual']], k => {
+  const d = D[k];
+  if (!apChart) {
+    apChart = mk('c_airport', { type: 'bar', data: { labels: d.labels, datasets: [{ label: 'Delay rate %', data: d.values, backgroundColor: S[0] }] },
+      options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { ticks: { callback: v => v + '%' }, beginAtZero: true }), y: axis(null, { grid: { display: false } }) } } });
+  } else { apChart.data.labels = d.labels; apChart.data.datasets[0].data = d.values; apChart.update(); }
+});
+
+const nice = { arr_flights: 'Flights', arr_del15: 'Delayed flights', carrier_delay: 'Carrier delay', weather_delay: 'Weather delay', nas_delay: 'NAS delay', security_delay: 'Security delay', late_aircraft_delay: 'Late-aircraft delay' };
+const co = D.corr.labels.map((l, i) => [nice[l] || l, D.corr.values[i]]).sort((a, b) => b[1] - a[1]);
+mk('c_corr', { type: 'bar', data: { labels: co.map(x => x[0]), datasets: [{ label: 'Correlation', data: co.map(x => x[1]), backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v.toFixed(2) } }, scales: { x: axis(null, { min: 0, max: 1.1 }), y: axis(null, { grid: { display: false } }) } } });
+kpis('modelK', [{ l: 'R² score', v: '0.9953' }, { l: 'MSE', v: '0.457' }]);
+</script>

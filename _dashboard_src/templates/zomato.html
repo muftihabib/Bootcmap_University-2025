@@ -1,0 +1,106 @@
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Top rated restaurants in a city</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Best restaurants by city</h3>
+    <p class="sub">Ranked by rating, then votes. Only rated restaurants are included.</p>
+    <div class="controls"><label for="citySel">City</label><select id="citySel"></select><span class="pill" id="cityInfo"></span></div>
+    <div class="tblwrap" id="t_city"></div>
+  </div>
+</div>
+
+<h2 class="sec">Restaurants by country and city</h2>
+<div class="grid">
+  <div class="card"><h3>Restaurants per country</h3><p class="sub">Number of restaurants (India dominates the dataset)</p><div class="cv tall"><canvas id="c_country"></canvas></div></div>
+  <div class="card"><h3>Share of restaurants: top 5 countries</h3><p class="sub">Percentage cover</p><div class="cv tall"><canvas id="c_pc"></canvas></div></div>
+  <div class="card"><h3>Share of restaurants: top 5 cities</h3><p class="sub">Percentage cover</p><div class="cv tall"><canvas id="c_pcity"></canvas></div></div>
+  <div class="card"><h3>Top 5 cuisines in India</h3><p class="sub">Share of the five most common cuisines</p><div class="cv tall"><canvas id="c_pind"></canvas></div></div>
+</div>
+
+<h2 class="sec">Ratings, votes and cost</h2>
+<div class="grid">
+  <div class="card"><h3>Votes vs rating</h3><p class="sub">600 random rated restaurants. Correlation <b id="corrV"></b>: popular places tend to rate a bit higher.</p><div class="cv"><canvas id="c_vr"></canvas></div></div>
+  <div class="card"><h3>Does rating influence cost?</h3><p class="sub">Average and median cost for two, by rating band</p><div class="cv"><canvas id="c_rc"></canvas></div></div>
+  <div class="card"><h3>Rating categories</h3><p class="sub">Number of restaurants per rating label</p><div class="cv"><canvas id="c_rt"></canvas></div></div>
+  <div class="card"><h3>Services offered</h3><p class="sub">Share of restaurants offering each service</p><div class="cv"><canvas id="c_svc"></canvas></div></div>
+</div>
+
+<h2 class="sec">Recommendations</h2>
+<div class="grid">
+  <div class="card"><h3>Top 5 restaurants with online delivery</h3><p class="sub">By rating, then votes</p><div class="tblwrap" id="t_online"></div></div>
+  <div class="card">
+    <h3>Cheap but best, by city</h3>
+    <p class="sub">Cost for two ≤ 400 and rating ≥ 4. Best match per city.</p>
+    <div class="controls"><input type="search" id="cheapQ" placeholder="Search city or restaurant"></div>
+    <div class="tblwrap" id="t_cheap"></div>
+  </div>
+</div>
+<div class="grid one" style="margin-top:16px">
+  <div class="card"><h3>Most common cuisine in each country</h3><p class="sub">Click a header to sort</p><div class="tblwrap" id="t_cuisine"></div></div>
+</div>
+
+<script>
+const D = /*DATA*/;
+const S = C.s;
+const total = D.rows;
+kpis('kpis', [
+  { l: 'Restaurants', v: fmt.int(D.rows), s: D.removed + ' high-cost outliers removed' },
+  { l: 'Countries', v: D.countries_n },
+  { l: 'Cities', v: D.cities_n },
+  { l: 'Avg rating (rated)', v: D.avg_rating, s: 'out of 5' },
+  { l: 'Online delivery', v: fmt.pct(D.delivery.yes / total * 100, 0), s: fmt.int(D.delivery.yes) + ' restaurants' }
+]);
+const ind = D.countries.values[D.countries.labels.indexOf('India')];
+qa('qa', [
+  ['Which country has the most restaurants?', '<b>India</b> with ' + fmt.int(ind) + ' restaurants (' + fmt.pct(ind / total * 100, 0) + '), followed by ' + D.countries.labels[1] + ' (' + fmt.int(D.countries.values[1]) + ').'],
+  ['Do more votes mean a higher rating?', 'Somewhat. Correlation is <b>' + D.corr + '</b>: a moderate positive link, so well-rated places attract more votes but votes do not guarantee a high rating.'],
+  ['Which restaurants lead on online delivery?', D.online.map(o => '<b>' + esc(o[0]) + '</b> (' + esc(o[1]) + ', ' + o[2] + ')').join(', ') + '.'],
+  ['What do Indians eat out?', 'The most common cuisine in India is <b>' + esc(D.pie_india.labels[0]) + '</b> (' + fmt.int(D.pie_india.values[0]) + ' restaurants).'],
+  ['How was the data prepared?', 'Zomato data was merged with the country-code sheet; missing cuisines were set to "Not specified" and cost-for-two outliers removed with the IQR rule (' + D.raw_rows + ' → ' + D.rows + ' rows).']
+]);
+
+// city selector
+const sel = document.getElementById('citySel');
+const cityNames = Object.keys(D.cities).sort();
+sel.innerHTML = cityNames.map(c => '<option>' + esc(c) + '</option>').join('');
+sel.value = cityNames.includes('New Delhi') ? 'New Delhi' : cityNames[0];
+const tc = table('t_city', [
+  { h: '#', n: 1 }, { h: 'Restaurant' }, { h: 'Rating', n: 1, f: v => fmt.dec(v) }, { h: 'Votes', n: 1, f: fmt.int }, { h: 'Cost for two', n: 1, f: fmt.int }, { h: 'Cuisines' }
+], []);
+function city() {
+  const c = D.cities[sel.value];
+  document.getElementById('cityInfo').textContent = c.country + ' · ' + fmt.int(c.n) + ' restaurants';
+  tc.set(c.top.map((r, i) => [i + 1, r[0], r[1], r[2], r[3], r[4]]));
+}
+sel.onchange = city; city();
+
+mk('c_country', { type: 'bar', data: { labels: D.countries.labels, datasets: [{ label: 'Restaurants', data: D.countries.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: fmt.int } }, layout: { padding: { right: 36 } }, scales: { x: axis(null, { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false } }) } } });
+const pieTip = tot => ({ callbacks: { label: c => ' ' + c.label + ': ' + fmt.int(c.raw) + ' (' + fmt.pct(c.raw / tot * 100) + ')' } });
+const top5c = { labels: D.countries.labels.slice(0, 5), values: D.countries.values.slice(0, 5) };
+const sum = a => a.reduce((x, y) => x + y, 0);
+mk('c_pc', { type: 'doughnut', data: { labels: top5c.labels, datasets: [{ data: top5c.values, backgroundColor: S.slice(0, 5) }] }, options: { plugins: { tooltip: pieTip(sum(top5c.values)) } } });
+mk('c_pcity', { type: 'doughnut', data: { labels: D.pie_cities.labels, datasets: [{ data: D.pie_cities.values, backgroundColor: S.slice(0, 5) }] }, options: { plugins: { tooltip: pieTip(sum(D.pie_cities.values)) } } });
+mk('c_pind', { type: 'doughnut', data: { labels: D.pie_india.labels, datasets: [{ data: D.pie_india.values, backgroundColor: S.slice(0, 5) }] }, options: { plugins: { tooltip: pieTip(sum(D.pie_india.values)) } } });
+
+document.getElementById('corrV').textContent = D.corr;
+mk('c_vr', { type: 'scatter', data: { datasets: [{ label: 'Restaurants', data: D.scatter.map(p => ({ x: p[0], y: p[1] })), backgroundColor: S[0] + '88', pointRadius: 3 }] },
+  options: { scales: { x: axis('Votes (log scale)', { type: 'logarithmic', ticks: { maxRotation: 0, callback: v => [1, 10, 100, 1000, 10000].includes(v) ? fmt.short(v) : '' } }), y: axis('Aggregate rating', { min: 1.5, max: 5 }) } } });
+mk('c_rc', { type: 'bar', data: { labels: D.rating_cost.labels, datasets: [
+  { label: 'Average cost for two', data: D.rating_cost.mean, backgroundColor: S[0] }, { label: 'Median cost for two', data: D.rating_cost.median, backgroundColor: S[1] }] },
+  options: { scales: { x: axis('Rating band', { grid: { display: false } }), y: axis(null, { beginAtZero: true }) } } });
+mk('c_rt', { type: 'bar', data: { labels: D.rating_text.labels, datasets: [{ label: 'Restaurants', data: D.rating_text.values, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null) } } });
+mk('c_svc', { type: 'bar', data: { labels: ['Online delivery', 'Table booking'], datasets: [
+  { label: 'Offers service (%)', data: [D.delivery.yes / total * 100, D.table_booking.yes / total * 100].map(v => +v.toFixed(1)), backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } }), y: axis(null, { grid: { display: false } }) } } });
+
+table('t_online', [{ h: 'Restaurant' }, { h: 'City' }, { h: 'Rating', n: 1, f: v => fmt.dec(v) }, { h: 'Votes', n: 1, f: fmt.int }], D.online, { sort: 2, dir: -1 });
+const cheap = table('t_cheap', [{ h: 'Restaurant' }, { h: 'City' }, { h: 'Cost for two', n: 1, f: fmt.int }, { h: 'Rating', n: 1, f: v => fmt.dec(v) }], D.cheap, { sort: 3, dir: -1 });
+document.getElementById('cheapQ').oninput = e => { const q = e.target.value.toLowerCase(); cheap.set(D.cheap.filter(r => (r[0] + ' ' + r[1]).toLowerCase().includes(q))); };
+table('t_cuisine', [{ h: 'Country' }, { h: 'Most common cuisine' }, { h: 'Restaurants', n: 1, f: fmt.int }], D.top_cuisine, { sort: 2, dir: -1 });
+</script>

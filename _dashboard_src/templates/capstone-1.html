@@ -1,0 +1,92 @@
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Try the model</h2>
+<div class="grid">
+  <div class="card">
+    <h3>Estimate a car price from salary</h3>
+    <p class="sub">Uses the notebook's linear regression (Total salary → Price). Treat it as a rough guide, the model explains only ~15% of price variation.</p>
+    <div class="pred">
+      <label for="sal">Total household salary: <b id="salv"></b></label>
+      <input type="range" id="sal">
+      <div>Estimated car price</div>
+      <div class="out" id="est"></div>
+      <div class="note">Typical error is about <b id="rmse"></b> either side (RMSE), so the estimate is wide.</div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Total salary vs car price</h3>
+    <p class="sub">500 random customers with the fitted regression line.</p>
+    <div class="cv"><canvas id="c_scatter"></canvas></div>
+  </div>
+</div>
+
+<h2 class="sec">Who buys what</h2>
+<div class="grid">
+  <div class="card"><h3>Buyers by profession</h3><p class="sub">Number of customers</p><div class="cv"><canvas id="c_prof"></canvas></div></div>
+  <div class="card"><h3>Average car price by salary band</h3><p class="sub">Price rises with income, but gently</p><div class="cv"><canvas id="c_band"></canvas></div></div>
+  <div class="card"><h3>Car make: customers</h3><p class="sub">Number of customers per make</p><div class="cv"><canvas id="c_make"></canvas></div></div>
+  <div class="card"><h3>Car make: average price</h3><p class="sub">Average price paid per make</p><div class="cv"><canvas id="c_makeprice"></canvas></div></div>
+</div>
+
+<h2 class="sec">Distributions</h2>
+<div class="grid">
+  <div class="card"><h3>Car price distribution</h3><p class="sub">Customers per price range, up to the 99th percentile (<span id="p99"></span>). <span id="pover"></span> higher-priced customers are left out so the chart stays readable.</p><div class="cv"><canvas id="c_ph"></canvas></div></div>
+  <div class="card"><h3>Total salary distribution</h3><p class="sub">Customers per salary range</p><div class="cv"><canvas id="c_sh"></canvas></div></div>
+</div>
+
+<script>
+const D = /*DATA*/;
+const S = C.s;
+const salaried = D.prof.values[D.prof.labels.indexOf('Salaried')] || 0;
+const share = Math.round(salaried / D.rows * 100);
+kpis('kpis', [
+  { l: 'Customers', v: fmt.int(D.rows), s: D.cols + ' columns' },
+  { l: 'Avg car price', v: fmt.int(D.avg_price) },
+  { l: 'Avg total salary', v: fmt.int(D.avg_salary) },
+  { l: 'Salary ↔ price corr.', v: D.corr, s: 'weak positive' },
+  { l: 'Model R²', v: fmt.pct(D.r2 * 100), s: 'linear regression' }
+]);
+const miss = Object.entries(D.missing).map(([k, v]) => k + ' (' + v + ')').join(', ');
+qa('qa', [
+  ['Does a higher salary mean a pricier car?', 'Only <b>weakly</b>. Correlation is <b>' + D.corr + '</b>; salary explains about <b>' + fmt.pct(D.r2 * 100) + '</b> of the variation in price. Income matters, but it is not the whole story.'],
+  ['Who are the buyers?', '<b>' + share + '%</b> are salaried professionals, the largest group, so marketing can target them first.'],
+  ['How good is the prediction model?', 'Linear regression on 80/20 split gives <b>R² = ' + fmt.pct(D.r2 * 100) + '</b> and RMSE ≈ <b>' + fmt.int(D.rmse) + '</b>. Low predictive power: it needs richer features or a stronger model.'],
+  ['What data problems were fixed?', 'Missing values: ' + miss + '. Typos in Gender (<i>Femal, Femle</i> → Female) were corrected and outliers filtered using the IQR rule.']
+]);
+
+// predictor
+const sal = document.getElementById('sal');
+sal.min = 30000; sal.max = 200000; sal.step = 1000; sal.value = Math.round(D.avg_salary / 1000) * 1000;
+document.getElementById('rmse').textContent = fmt.int(D.rmse);
+function upd() {
+  const v = +sal.value; document.getElementById('salv').textContent = fmt.int(v);
+  document.getElementById('est').textContent = fmt.int(Math.max(0, D.coef * v + D.intercept));
+}
+sal.oninput = upd; upd();
+document.getElementById('p99').textContent = fmt.int(D.price_p99); document.getElementById('pover').textContent = D.price_over;
+
+// scatter + line
+mk('c_scatter', {
+  type: 'scatter',
+  data: { datasets: [
+    { label: 'Customers', data: D.scatter.map(p => ({ x: p[0], y: p[1] })), backgroundColor: S[0] + '99', pointRadius: 3 },
+    { label: 'Regression line', type: 'line', data: [{ x: D.xmin, y: D.coef * D.xmin + D.intercept }, { x: D.xmax, y: D.coef * D.xmax + D.intercept }], borderColor: S[1], borderWidth: 2.5, pointRadius: 0 }
+  ] },
+  options: { scales: { x: axis('Total salary', { ticks: { callback: v => fmt.short(v) } }), y: axis('Car price', { ticks: { callback: v => fmt.short(v) } }) } }
+});
+mk('c_prof', { type: 'bar', data: { labels: D.prof.labels, datasets: [{ label: 'Customers', data: D.prof.values, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null) } } });
+mk('c_band', { type: 'bar', data: { labels: D.sal_price.labels, datasets: [{ label: 'Avg price', data: D.sal_price.values, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true } }, scales: { x: axis('Total salary band', { grid: { display: false } }), y: axis(null, { ticks: { callback: v => fmt.short(v) } }) } } });
+mk('c_make', { type: 'bar', data: { labels: D.make.labels, datasets: [{ label: 'Customers', data: D.make.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis(null), y: axis(null, { grid: { display: false } }) } } });
+mk('c_makeprice', { type: 'bar', data: { labels: D.make_price.labels, datasets: [{ label: 'Avg price', data: D.make_price.values, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true } }, scales: { x: axis(null, { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false } }) } } });
+mk('c_ph', { type: 'bar', data: { labels: histLabels(D.price_hist), datasets: [{ label: 'Customers', data: D.price_hist.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Car price', { grid: { display: false } }), y: axis(null) } } });
+mk('c_sh', { type: 'bar', data: { labels: histLabels(D.sal_hist), datasets: [{ label: 'Customers', data: D.sal_hist.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Total salary', { grid: { display: false } }), y: axis(null) } } });
+</script>

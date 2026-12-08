@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capstone 2: Airline Delay Cause · Dashboard</title>
+<meta name="description" content="Why are US flights delayed, which carriers and airports are most affected, and when? Interactive answers from the airline delay data.">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="../assets/app.js" defer></script>
+</head><body>
+<div class="top"><a class="back" href="../">← All projects</a>
+<div class="links"><a href="./">Notebook</a><a href="Airline_Delay_Cause.csv">Data (CSV)</a></div></div>
+<header class="hero"><h1>Capstone 2: Airline Delay Cause</h1><p>Why are US flights delayed, which carriers and airports are most affected, and when? Interactive answers from the airline delay data.</p></header>
+<main>
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Delays over time</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Monthly delayed flights</h3>
+    <p class="sub">Flights arriving 15+ minutes late, per month. Pick a carrier to compare with the total.</p>
+    <div class="controls"><label for="carrierSel">Carrier</label><select id="carrierSel"></select></div>
+    <div class="cv tall"><canvas id="c_month"></canvas></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Delay rate by month of year</h3><p class="sub">% of flights delayed 15+ min, all years combined</p><div class="cv"><canvas id="c_season"></canvas></div></div>
+  <div class="card"><h3>Delay and cancellation rate by year</h3><p class="sub">% of arriving flights</p><div class="cv"><canvas id="c_year"></canvas></div></div>
+</div>
+
+<h2 class="sec">Why flights are delayed</h2>
+<div class="grid">
+  <div class="card"><h3>Root cause: share of delayed flights</h3><p class="sub">Delay counts attributed to each cause</p><div class="cv"><canvas id="c_cause"></canvas></div></div>
+  <div class="card"><h3>Root cause: delay minutes</h3><p class="sub">Total minutes lost per cause</p><div class="cv"><canvas id="c_causemin"></canvas></div></div>
+</div>
+
+<h2 class="sec">Carriers and airports</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Carrier scorecard</h3>
+    <p class="sub">Click a column header to sort.</p>
+    <div class="tblwrap" style="max-height:420px" id="t_car"></div>
+  </div>
+</div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Average delay per record by carrier</h3><p class="sub">Mean of <code>arr_delay</code> per row (minutes), as in the notebook</p><div class="cv tall"><canvas id="c_carrier"></canvas></div></div>
+  <div class="card">
+    <h3>Airports by delay rate</h3>
+    <p class="sub">Airports with 20,000+ flights</p>
+    <div class="controls"><div id="apSeg"></div></div>
+    <div class="cv tall"><canvas id="c_airport"></canvas></div>
+  </div>
+</div>
+
+<h2 class="sec">What drives the total delay?</h2>
+<div class="grid">
+  <div class="card"><h3>Correlation with total arrival delay</h3><p class="sub">Pearson correlation with <code>arr_delay</code></p><div class="cv"><canvas id="c_corr"></canvas></div></div>
+  <div class="card">
+    <h3>Prediction model</h3>
+    <p class="sub">Linear regression predicting delayed-flight count (<code>arr_del15</code>)</p>
+    <div class="kpis" id="modelK" style="grid-template-columns:1fr 1fr"></div>
+    <div class="note warn"><b>Read this with care:</b> the delay-cause counts (carrier, weather, NAS, security, late aircraft) add up to the delayed-flight count, so a near-perfect score is expected by construction. It shows the causes explain the total, not that future delays can be forecast.</div>
+  </div>
+</div>
+
+
+</main>
+<footer>Figures are computed from the project's CSV using the same cleaning steps as the notebook. Model scores are the ones recorded in the notebook.</footer>
+<script>window.addEventListener('DOMContentLoaded',function(){
+
+const D = {"rows":171666,"carriers_n":21,"airports_n":395,"years":"2013-2023","flights":62170805,"delayed":11382626,"delay_pct":18.3,"cancel_pct":2.08,"carriers":[{"name":"Southwest Airlines Co.","flights":12522217,"delayed":2460563,"delay_pct":19.6,"cancel_pct":2.2,"min_per_flight":9.9,"avg_delay_rec":11189.0},{"name":"Delta Air Lines Inc.","flights":8666261,"delayed":1199836,"delay_pct":13.8,"cancel_pct":0.99,"min_per_flight":9.1,"avg_delay_rec":4729.0},{"name":"American Airlines Inc.","flights":7973261,"delayed":1538380,"delay_pct":19.3,"cancel_pct":2.1,"min_per_flight":13.0,"avg_delay_rec":8782.0},{"name":"SkyWest Airlines Inc.","flights":6910556,"delayed":1169034,"delay_pct":16.9,"cancel_pct":2.01,"min_per_flight":12.6,"avg_delay_rec":3405.0},{"name":"United Air Lines Inc.","flights":5465637,"delayed":1031183,"delay_pct":18.9,"cancel_pct":1.59,"min_per_flight":12.9,"avg_delay_rec":6242.0},{"name":"ExpressJet Airlines Inc.","flights":2639969,"delayed":541139,"delay_pct":20.5,"cancel_pct":3.25,"min_per_flight":14.2,"avg_delay_rec":3698.0},{"name":"JetBlue Airways","flights":2609697,"delayed":648004,"delay_pct":24.8,"cancel_pct":2.28,"min_per_flight":17.6,"avg_delay_rec":6091.0},{"name":"Envoy Air","flights":2075285,"delayed":395084,"delay_pct":19.0,"cancel_pct":3.58,"min_per_flight":11.5,"avg_delay_rec":2007.0},{"name":"Alaska Airlines Inc.","flights":1991057,"delayed":317764,"delay_pct":16.0,"cancel_pct":1.3,"min_per_flight":7.9,"avg_delay_rec":1869.0},{"name":"Republic Airline","flights":1719581,"delayed":270461,"delay_pct":15.7,"cancel_pct":3.22,"min_per_flight":10.5,"avg_delay_rec":3158.0},{"name":"Spirit Air Lines","flights":1526076,"delayed":330861,"delay_pct":21.7,"cancel_pct":2.25,"min_per_flight":14.8,"avg_delay_rec":4808.0},{"name":"Endeavor Air Inc.","flights":1467678,"delayed":201137,"delay_pct":13.7,"cancel_pct":2.16,"min_per_flight":10.3,"avg_delay_rec":1986.0},{"name":"PSA Airlines Inc.","flights":1326437,"delayed":231767,"delay_pct":17.5,"cancel_pct":3.31,"min_per_flight":12.1,"avg_delay_rec":2589.0},{"name":"Frontier Airlines Inc.","flights":1159643,"delayed":291692,"delay_pct":25.2,"cancel_pct":1.9,"min_per_flight":17.6,"avg_delay_rec":2236.0},{"name":"Mesa Airlines Inc.","flights":916798,"delayed":170689,"delay_pct":18.6,"cancel_pct":3.31,"min_per_flight":14.6,"avg_delay_rec":2102.0},{"name":"US Airways Inc.","flights":784157,"delayed":134516,"delay_pct":17.2,"cancel_pct":1.55,"min_per_flight":8.3,"avg_delay_rec":3810.0},{"name":"Hawaiian Airlines Inc.","flights":727265,"delayed":89811,"delay_pct":12.3,"cancel_pct":0.67,"min_per_flight":5.4,"avg_delay_rec":1825.0},{"name":"Allegiant Air","flights":613457,"delayed":151014,"delay_pct":24.6,"cancel_pct":3.96,"min_per_flight":17.7,"avg_delay_rec":1309.0},{"name":"Virgin America","flights":302108,"delayed":64656,"delay_pct":21.4,"cancel_pct":1.05,"min_per_flight":12.6,"avg_delay_rec":3355.0},{"name":"American Eagle Airlines Inc.","flights":279383,"delayed":61149,"delay_pct":21.9,"cancel_pct":5.4,"min_per_flight":12.9,"avg_delay_rec":3437.0},{"name":"Horizon Air","flights":200419,"delayed":28682,"delay_pct":14.3,"cancel_pct":1.8,"min_per_flight":7.3,"avg_delay_rec":1257.0},{"name":"ExpressJet Airlines LLC","flights":150334,"delayed":29961,"delay_pct":19.9,"cancel_pct":5.46,"min_per_flight":16.6,"avg_delay_rec":1740.0},{"name":"AirTran Airways Corporation","flights":143529,"delayed":25243,"delay_pct":17.6,"cancel_pct":1.26,"min_per_flight":8.4,"avg_delay_rec":2006.0}],"dates":["2013-08","2013-09","2013-10","2013-11","2013-12","2014-01","2014-02","2014-03","2014-04","2014-05","2014-06","2014-07","2014-08","2014-09","2014-10","2014-11","2014-12","2015-01","2015-02","2015-03","2015-04","2015-05","2015-06","2015-07","2015-08","2015-09","2015-10","2015-11","2015-12","2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08"],"monthly_total":[112667,77185,81372,77403,144975,120011,101440,102331,91891,104179,129723,117168,105706,81178,92336,84708,110248,95985,95179,95537,82247,89662,115742,107627,94113,60095,60079,70622,96806,70882,61680,82586,66607,75566,100378,113635,103455,63771,63521,58905,103627,97716,64264,88638,92160,96714,110736,110098,104709,58999,69061,51315,85319,97794,97302,98803,103840,118412,134105,142686,142320,94981,101778,111785,108699,105324,119494,106311,108569,126317,153358,135630,133278,83619,105063,85651,126962,82336,84650,53805,11792,8287,15068,30049,29002,20229,29864,27608,43651,34978,45627,44694,47699,65606,127565,143208,127472,73397,99654,81673,119184,97171,92614,119816,121030,119498,134598,138138,128520,90875,90125,102278,142407,116730,92969,136112,125899,104136,152455,167080,128439],"monthly_by_carrier":{"Southwest Airlines Co.":[24602,20598,19630,17696,39205,29017,22155,26900,24791,27276,32683,31020,23894,17441,18741,17423,27792,18933,16624,19413,18499,21708,27744,28836,20702,11782,12458,16186,23741,14103,10244,19649,19055,19602,26838,29711,21257,14529,15370,14524,25729,24804,15430,21185,21955,24953,29298,28428,31080,14960,16210,12890,22030,17278,19965,22257,24043,25848,24303,28136,23323,14831,18098,19414,22854,16111,21508,18482,19636,23973,25992,21555,18988,11039,17025,14807,23993,10321,9613,6714,1306,1196,3761,3856,3991,2855,2832,2912,6585,4883,6114,9280,8985,15882,33405,31307,29843,16821,29824,18108,27540,16735,15852,27707,28471,24000,30257,34142,34935,23672,21045,19960,28479,21830,15830,28113,29278,25058,35058,39050,28374],"Delta Air Lines Inc.":[10201,5922,5536,7120,12065,14498,9546,10316,9602,10395,13186,9635,10573,9400,9236,8916,7254,8186,11586,11248,9219,9264,13295,12370,11492,6746,5881,7553,11268,9234,8720,9317,7294,9005,13259,14828,15000,7285,5670,6317,13077,12507,6428,9773,14510,13711,13681,13817,10307,6719,8316,4642,9735,9543,7848,9634,10364,12078,15033,13957,14290,8915,8017,12540,7987,9403,12200,9744,11025,11193,17078,16692,14907,8724,11445,8217,12444,8459,9878,5307,1863,887,1165,3403,4031,2045,3021,3952,6470,4347,4588,4030,4795,5850,8561,10273,9566,6646,8006,7018,12298,9780,8344,13696,12889,12590,14463,15113,12337,7379,8367,10427,14688,15259,10846,17243,14248,10692,19643,20990,16444],"American Airlines Inc.":[8075,6613,7643,7010,10418,9381,8607,8361,7411,9264,14082,12306,11688,7810,10305,8903,11650,9529,7925,9765,8734,8617,9807,15480,14448,10074,10179,11304,14417,12444,10999,14702,11513,14440,20864,22191,20756,11999,10603,10207,14752,13999,9046,14113,14819,14699,19143,19527,16471,8934,10803,7638,12834,11319,12131,11200,11337,15472,18925,22048,20376,14618,15834,13579,13955,13741,16203,15580,15897,21118,22365,18577,18900,12023,14708,11368,14617,11348,11347,7760,1538,987,1787,4405,4289,3470,4816,3528,4327,3927,4421,4657,5786,8909,17591,17935,16357,9190,13299,11169,11578,9763,12749,12774,13531,15390,21877,21810,19519,13822,13568,15379,20690,16691,15124,20810,19385,16502,24149,25955,21278],"SkyWest Airlines Inc.":[10580,7659,7252,6094,12691,11111,10785,9865,8706,9883,11746,11190,11312,8057,8812,10069,13556,11372,9878,8142,7490,8194,10187,10229,9719,6570,6644,8124,11314,9499,7025,9683,6376,7247,7545,8720,9577,5299,6791,6537,12882,12386,8122,11171,10229,9813,10939,12564,13671,7864,10737,8128,13098,13506,11659,10372,9697,11642,13270,12724,15346,9130,10631,12236,12898,14058,15007,12789,10711,12632,15876,14476,13144,9551,11304,9736,13882,10709,10396,6194,1709,1077,1786,3740,3549,3203,5005,4251,6843,5190,7017,5491,4512,6775,12949,16696,15048,8347,11667,8487,14616,12098,9965,9757,9898,10261,11345,10444,9809,8182,6681,9312,11896,11170,9063,11313,7781,7260,9314,9776,9041],"United Air Lines Inc.":[8824,5919,6278,5831,10362,9390,9514,8252,6968,9244,12055,10298,9395,7238,9456,7402,10804,8401,8491,8805,8046,9827,14169,11693,9134,5579,5460,6440,8694,5571,4957,7799,5718,7052,9053,10490,10693,7063,7899,6229,10334,8831,6941,8504,8136,8587,10331,10739,10093,5605,6961,5465,7403,5987,6126,6803,7861,10628,13168,13628,15875,9110,9874,10813,9788,9173,9780,10635,9936,12699,15494,13756,13108,9410,9698,7771,10693,6235,6483,4238,460,360,456,1019,1421,944,1730,1715,2839,1988,3046,2601,2712,3722,8534,12129,11152,6081,6916,6120,11199,8776,7879,10332,9211,11519,11299,11827,10561,6196,6804,8233,15381,12965,10960,13690,13078,12989,18190,20057,12899],"ExpressJet Airlines Inc.":[14110,9033,12167,11361,18435,16611,15504,14721,12715,14013,17542,14060,13605,12187,12747,9292,11517,11008,10542,10609,8602,9728,12504,9652,8444,5860,6707,7261,8301,6375,7013,6838,5118,6266,7981,10119,9650,6181,5694,5864,8670,8253,4621,7179,6484,6337,6772,6176,5411,3551,4234,2730,4513,4094,4050,3404,3101,2587,3337,3263,3842,3387,3400,3601,3472,3039,2908,2786,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"JetBlue Airways":[5949,3037,2494,2857,7335,6462,5432,4437,4407,4196,4361,6975,4868,2548,3169,3607,4132,4944,6582,5865,4113,3322,4622,5358,5876,4111,4015,3535,6832,6098,6128,5533,4662,4550,5865,7455,6327,4613,4755,3516,6635,6061,5172,6525,6536,7633,9295,8894,7699,4887,4390,3082,6373,6973,5378,7728,7939,7269,6452,8033,8059,5182,5085,6866,6344,6429,6308,6324,6294,5412,7039,7110,7869,3791,4650,4776,8131,3675,3826,2558,247,159,475,1241,728,372,965,1065,2232,1895,2922,1588,2595,3159,6180,8237,6351,4226,3981,4394,6481,6145,6739,7149,9027,6572,7408,6928,7241,6136,5998,6800,9230,6084,5769,8371,7622,5885,7972,9794,8016],"Envoy Air":[0,0,0,0,0,0,0,0,7257,8345,10378,7327,8439,6780,9230,7874,9717,9497,8625,6995,4949,4802,6156,4584,3900,2843,2288,2723,3219,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4791,4726,3152,3916,4730,6350,5582,5511,4109,4479,4458,5322,5844,6304,4293,4229,6338,7511,6219,6068,4573,5023,3913,5528,4979,4150,2761,459,715,1140,2248,1584,1642,2720,1754,2542,2634,2865,2220,2539,3237,4885,4782,4395,2289,3096,2469,3451,3265,3241,3342,3789,3663,3449,3853,4039,2626,2382,3358,4901,4274,2747,4335,3412,2636,4028,4102,3189],"Alaska Airlines Inc.":[2077,1510,1246,1336,1705,1279,1450,1438,1173,1325,1943,2290,2345,1632,1646,1906,2548,1939,1652,1970,1407,1682,1803,2067,2685,1567,1648,1950,1982,1655,1293,1854,1520,1433,2058,1675,1954,1295,1643,1652,3164,2964,2644,2975,2706,2685,2671,2322,2732,1895,1990,2299,2393,1515,1955,1950,3466,3975,3839,3909,5554,2931,4089,3567,3522,3506,5097,3763,3250,3761,3968,3885,5231,3853,3323,3253,5469,4393,2862,2541,135,150,432,544,901,611,750,1071,825,773,2035,1753,1636,1608,3538,2968,3581,2468,3047,3392,5036,3498,2735,3195,4131,3517,3780,3687,3761,3212,2894,3838,6755,4111,3911,4387,4181,3363,4862,4900,4692],"Republic Airline":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4577,4096,3904,4437,4742,5742,5471,5774,4390,4557,4941,4270,5864,4518,4395,5231,5307,6501,5314,6496,3576,5023,3456,6041,3428,4421,2095,400,205,427,1198,1023,614,1102,1272,1891,1839,2761,1955,2148,2375,6147,7235,6935,3233,3244,3833,3964,5024,4894,6227,5541,7645,5886,5389,4784,3231,3503,3342,3517,3953,3284,3765,3881,1952,4009,5302,2964],"Spirit Air Lines":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2346,2566,2305,2321,3648,4419,3093,3587,2235,2167,2397,3137,3210,3398,3790,2740,2650,2844,2981,3176,1597,1580,1529,3164,2957,1893,2877,2635,3307,3701,3318,2784,1864,1591,1252,2403,2042,2149,1939,2513,2828,3460,4053,4058,2037,1467,2490,2249,2383,2824,2199,2838,4034,4696,4408,4901,1934,2479,2172,3124,2334,2904,2153,460,43,232,1524,915,559,855,1164,1896,1139,1453,2149,3202,2598,4128,6372,4456,2813,2718,3011,4401,3929,4217,5615,5785,5496,4312,4015,3382,3644,3518,5131,6436,6209,4766,7722,8079,5659,7921,7769,7038],"Endeavor Air Inc.":[3960,2328,2528,2425,5922,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3134,3201,3633,3977,3285,3918,4112,4603,3297,3429,4138,3370,4030,3681,3433,4008,3168,5432,4155,4122,2365,3477,2482,3965,2515,3408,1606,655,250,388,1233,1319,619,1241,1013,1895,1384,1422,1122,1028,1757,2806,2775,2610,1511,1954,1923,2361,3277,2856,3492,2807,3204,3174,3660,3300,2208,2693,2860,2942,3574,1876,2479,2298,1245,2670,3329,2820]},"cause_names":["Carrier","Weather","NAS (air traffic)","Security","Late aircraft"],"cause_ct":[3566616,385863,3323370,26930,4076091],"cause_min":[246460897,38157490,157858679,1265591,283221135],"avg_ct":[20.78,2.25,19.36,0.16,23.74],"ap_worst":{"labels":["PGD","SFB","AZA","TTN","ASE","EWR","PIE","SJU","SFO","HPN","ISP","PBI","LGA","COS","EGE"],"values":[28.8,27.2,27.1,26.1,25.0,24.8,24.2,23.5,23.0,22.8,22.8,22.6,22.3,22.3,21.5]},"ap_best":{"labels":["ITO","LIH","KOA","GTF","SGU","SLC","GJT","OGG","JNU","IDA","ATL","DTW","MLB","MSP","HNL"],"values":[9.8,12.1,12.2,12.5,12.6,13.4,13.7,13.7,13.8,14.1,14.3,14.3,14.3,14.3,14.7]},"season":[18.2,18.4,17.0,17.1,18.0,22.7,21.9,20.0,14.2,15.2,15.1,21.2],"yearly":{"years":[2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023],"delay_pct":[18.8,21.3,18.3,17.2,18.1,18.8,18.7,9.3,16.9,20.5,22.5],"cancel_pct":[1.26,2.18,1.54,1.17,1.46,1.62,1.82,5.98,1.72,2.69,1.66]},"corr":{"labels":["arr_flights","arr_del15","carrier_delay","weather_delay","nas_delay","security_delay","late_aircraft_delay"],"values":[0.88,0.97,0.94,0.77,0.86,0.38,0.96]},"missing_before":{"arr_del15":443,"other_cols":240}};
+const S = C.s;
+const worst = D.carriers.filter(c => c.flights > 500000).sort((a, b) => b.delay_pct - a.delay_pct);
+const causeTot = D.cause_ct.reduce((a, b) => a + b, 0);
+const ci = D.cause_ct.indexOf(Math.max(...D.cause_ct));
+const peakM = D.season.indexOf(Math.max(...D.season));
+const lowM = D.season.indexOf(Math.min(...D.season));
+const mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+kpis('kpis', [
+  { l: 'Records', v: fmt.int(D.rows), s: D.years + ' · ' + D.carriers_n + ' carriers · ' + D.airports_n + ' airports' },
+  { l: 'Flights', v: fmt.short(D.flights) },
+  { l: 'Delayed 15+ min', v: fmt.pct(D.delay_pct), s: fmt.short(D.delayed) + ' flights' },
+  { l: 'Cancelled', v: fmt.pct(D.cancel_pct, 2) },
+  { l: 'Top cause', v: D.cause_names[ci], s: fmt.pct(D.cause_ct[ci] / causeTot * 100, 0) + ' of delays' }
+]);
+qa('qa', [
+  ['What is the main cause of delays?', '<b>' + D.cause_names[ci] + '</b> accounts for ' + fmt.pct(D.cause_ct[ci] / causeTot * 100, 0) + ' of delayed flights. Security delays are almost negligible.'],
+  ['Which carriers are the least punctual?', 'Among carriers with 500k+ flights, <b>' + worst[0].name + '</b> has the highest delay rate (' + fmt.pct(worst[0].delay_pct) + ') and <b>' + worst[worst.length - 1].name + '</b> the lowest (' + fmt.pct(worst[worst.length - 1].delay_pct) + '). The notebook\'s chart (average minutes per record) puts Southwest and American on top, but that is mostly because they have far more flights in each record. Per flight, the fairer view is in the scorecard.'],
+  ['When are delays worst?', '<b>' + mn[peakM] + '</b> has the highest delay rate (' + fmt.pct(D.season[peakM]) + ') and <b>' + mn[lowM] + '</b> the lowest (' + fmt.pct(D.season[lowM]) + ').'],
+  ['What data cleaning was needed?', 'Missing numeric values (' + D.missing_before.arr_del15 + ' in <code>arr_del15</code>, ' + D.missing_before.other_cols + ' in other columns) were filled with the median. No duplicate rows. Outliers in delay columns were removed with the IQR rule before modelling.'],
+  ['How well does the model fit?', 'Linear regression R² = <b>0.9953</b>, MSE 0.457 on the test set (see the caveat in the model card below).']
+]);
+
+// monthly line with carrier selector
+const sel = document.getElementById('carrierSel');
+sel.innerHTML = '<option value="">All carriers (total)</option>' + Object.keys(D.monthly_by_carrier).map(n => '<option>' + esc(n) + '</option>').join('');
+const monthChart = mk('c_month', {
+  type: 'line',
+  data: { labels: D.dates, datasets: [{ label: 'All carriers', data: D.monthly_total, borderColor: S[0], backgroundColor: S[0] + '22', fill: true }] },
+  options: { interaction: { mode: 'index', intersect: false }, scales: { x: axis(null, { ticks: { maxTicksLimit: 10 }, grid: { display: false } }), y: axis('Delayed flights', { ticks: { callback: v => fmt.short(v) } }) } }
+});
+sel.onchange = () => {
+  const ds = [monthChart.data.datasets[0]];
+  if (sel.value) ds.push({ label: sel.value, data: D.monthly_by_carrier[sel.value], borderColor: S[1], borderWidth: 2, pointRadius: 0, tension: .25 });
+  monthChart.data.datasets = ds; monthChart.options.plugins.legend.display = ds.length > 1; monthChart.update();
+};
+mk('c_season', { type: 'bar', data: { labels: mn, datasets: [{ label: 'Delay rate %', data: D.season, backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { ticks: { callback: v => v + '%' }, beginAtZero: true }) } } });
+mk('c_year', { type: 'line', data: { labels: D.yearly.years, datasets: [
+  { label: 'Delayed 15+ min (%)', data: D.yearly.delay_pct, borderColor: S[0], pointRadius: 3 },
+  { label: 'Cancelled (%)', data: D.yearly.cancel_pct, borderColor: S[1], pointRadius: 3 }] },
+  options: { interaction: { mode: 'index', intersect: false }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { beginAtZero: true, ticks: { callback: v => v + '%' } }) } } });
+mk('c_cause', { type: 'doughnut', data: { labels: D.cause_names, datasets: [{ data: D.cause_ct, backgroundColor: S.slice(0, 5) }] },
+  options: { plugins: { tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt.int(c.raw) + ' (' + fmt.pct(c.raw / causeTot * 100) + ')' } } } } });
+mk('c_causemin', { type: 'bar', data: { labels: D.cause_names, datasets: [{ label: 'Delay minutes', data: D.cause_min, backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true } }, scales: { x: axis(null, { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false } }) } } });
+
+table('t_car', [
+  { h: 'Carrier' }, { h: 'Flights', n: 1, f: fmt.int }, { h: 'Delayed %', n: 1, f: v => fmt.dec(v) + '%' },
+  { h: 'Cancelled %', n: 1, f: v => fmt.dec(v, 2) + '%' }, { h: 'Delay min / flight', n: 1, f: v => fmt.dec(v) }, { h: 'Avg delay / record (min)', n: 1, f: fmt.int }
+], D.carriers.map(c => [c.name, c.flights, c.delay_pct, c.cancel_pct, c.min_per_flight, c.avg_delay_rec]), { sort: 1, dir: -1 });
+
+const car = D.carriers.slice().sort((a, b) => a.avg_delay_rec - b.avg_delay_rec);
+mk('c_carrier', { type: 'bar', data: { labels: car.map(c => c.name), datasets: [{ label: 'Avg delay (min)', data: car.map(c => c.avg_delay_rec), backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: fmt.int } }, scales: { x: axis('Minutes', { ticks: { callback: v => fmt.short(v) } }), y: axis(null, { grid: { display: false }, ticks: { font: { size: 11 } } }) } } });
+
+let apChart;
+seg('apSeg', [['ap_worst', 'Most delayed'], ['ap_best', 'Most punctual']], k => {
+  const d = D[k];
+  if (!apChart) {
+    apChart = mk('c_airport', { type: 'bar', data: { labels: d.labels, datasets: [{ label: 'Delay rate %', data: d.values, backgroundColor: S[0] }] },
+      options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { ticks: { callback: v => v + '%' }, beginAtZero: true }), y: axis(null, { grid: { display: false } }) } } });
+  } else { apChart.data.labels = d.labels; apChart.data.datasets[0].data = d.values; apChart.update(); }
+});
+
+const nice = { arr_flights: 'Flights', arr_del15: 'Delayed flights', carrier_delay: 'Carrier delay', weather_delay: 'Weather delay', nas_delay: 'NAS delay', security_delay: 'Security delay', late_aircraft_delay: 'Late-aircraft delay' };
+const co = D.corr.labels.map((l, i) => [nice[l] || l, D.corr.values[i]]).sort((a, b) => b[1] - a[1]);
+mk('c_corr', { type: 'bar', data: { labels: co.map(x => x[0]), datasets: [{ label: 'Correlation', data: co.map(x => x[1]), backgroundColor: S[0] }] },
+  options: { indexAxis: 'y', plugins: { valueLabels: { show: true, format: v => v.toFixed(2) } }, scales: { x: axis(null, { min: 0, max: 1.1 }), y: axis(null, { grid: { display: false } }) } } });
+kpis('modelK', [{ l: 'R² score', v: '0.9953' }, { l: 'MSE', v: '0.457' }]);
+
+});</script>
+</body></html>

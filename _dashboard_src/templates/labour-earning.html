@@ -1,0 +1,72 @@
+<div class="kpis" id="kpis"></div>
+
+<h2 class="sec">Key answers</h2>
+<div class="qa" id="qa"></div>
+
+<h2 class="sec">Explore earnings by group</h2>
+<div class="grid one">
+  <div class="card">
+    <h3>Average earnings by group</h3>
+    <p class="sub">Mean earnings in 1974, 1975 and 1978. Choose how to split the workers.</p>
+    <div class="controls"><label>Split by</label><div id="groupSeg"></div></div>
+    <div class="cv tall"><canvas id="c_group"></canvas></div>
+  </div>
+</div>
+
+<h2 class="sec">Distributions and growth</h2>
+<div class="grid">
+  <div class="card"><h3>Earnings in 1978</h3><p class="sub">Number of workers per earnings range</p><div class="cv"><canvas id="c_hist"></canvas></div></div>
+  <div class="card"><h3>1975 earnings vs 1978 earnings</h3><p class="sub">500 random workers. Points above the line earned more in 1978.</p><div class="cv"><canvas id="c_sc"></canvas></div></div>
+  <div class="card"><h3>Workers with zero earnings</h3><p class="sub">Share of workers with zero earnings each year</p><div class="cv short"><canvas id="c_zero"></canvas></div></div>
+  <div class="card"><h3>Worker age</h3><p class="sub">Number of workers per age range</p><div class="cv short"><canvas id="c_age"></canvas></div></div>
+</div>
+
+<h2 class="sec">Notebook status</h2>
+<div class="note warn">
+  <b>The modelling part is unfinished.</b> The notebook loads the data and trains a <code>DecisionTreeClassifier</code> to predict <code>Nodeg</code> (worker has no degree), but the train/test variables are assigned in the wrong order and no accuracy is ever calculated. The analysis above is therefore descriptive and computed directly from the CSV. Fix the split and add evaluation to complete the model.
+</div>
+
+<script>
+const D = /*DATA*/;
+const S = C.s;
+const usd = v => fmt.int(v);
+kpis('kpis', [
+  { l: 'Workers', v: fmt.int(D.rows), s: 'avg age ' + D.avg_age },
+  { l: 'Avg earnings 1974', v: usd(D.avg.e74) },
+  { l: 'Avg earnings 1975', v: usd(D.avg.e75) },
+  { l: 'Avg earnings 1978', v: usd(D.avg.e78), s: (D.avg.e78 >= D.avg.e75 ? '+' : '') + fmt.pct((D.avg.e78 / D.avg.e75 - 1) * 100) + ' vs 1975' },
+  { l: 'Without a degree', v: fmt.pct(D.nodeg_pct), s: 'Nodeg = 1' }
+]);
+const lab = { LessThanHighSchool: 'Less than high school', HighSchool: 'High school', Intermediate: 'Intermediate', graduate: 'Graduate', PostGraduate: 'Post graduate', NotBlack: 'Not Black', black: 'Black', NotHispanic: 'Not Hispanic', hispanic: 'Hispanic', NotMarried: 'Not married', Married: 'Married', '0': 'Has degree (Nodeg=0)', '1': 'No degree (Nodeg=1)' };
+const e = D.edu;
+const gap = e.e78[e.e78.length - 1] / e.e78[0];
+qa('qa', [
+  ['How have average earnings changed?', 'Mean earnings were <b>' + usd(D.avg.e74) + '</b> (1974), <b>' + usd(D.avg.e75) + '</b> (1975) and <b>' + usd(D.avg.e78) + '</b> (1978). The median in 1978 is ' + usd(D.median.e78) + ', higher than the mean, so many low earners pull the average down.'],
+  ['Does education matter?', 'Yes. In 1978 workers with <b>' + lab[e.labels[e.labels.length - 1]] + '</b> earned ' + usd(e.e78[e.e78.length - 1]) + ' on average vs ' + usd(e.e78[0]) + ' for <b>' + lab[e.labels[0]] + '</b>, about <b>' + gap.toFixed(1) + '×</b> more.'],
+  ['How many workers earned nothing?', fmt.pct(D.zero.e74) + ' in 1974, ' + fmt.pct(D.zero.e75) + ' in 1975 and <b>' + fmt.pct(D.zero.e78) + '</b> in 1978.'],
+  ['Why is there a spike at the top of the 1978 chart?', 'Earnings look <b>capped</b> at about ' + fmt.int(D.cap78) + ': <b>' + fmt.int(D.cap78_n) + '</b> workers (' + fmt.pct(D.cap78_n / D.rows * 100, 0) + ') sit exactly on that value. Real earnings above the cap are not visible, so averages for high earners are understated.'],
+  ['Which groups earn most or least?', 'Use the group selector above to compare race, ethnicity, marital status, age band and degree status.']
+]);
+
+const groups = [['edu', 'Education'], ['race', 'Race'], ['hisp', 'Hispanic'], ['marital', 'Marital status'], ['age', 'Age band'], ['nodeg', 'Has degree?']];
+let gc;
+seg('groupSeg', groups.map(g => [g[0], g[1]]), k => {
+  const d = D[k]; const labels = d.labels.map((l, i) => (lab[l] || l) + ' (n=' + fmt.int(d.n[i]) + ')');
+  if (!gc) {
+    gc = mk('c_group', { type: 'bar', data: { labels, datasets: [
+      { label: '1974', data: d.e74, backgroundColor: S[0] }, { label: '1975', data: d.e75, backgroundColor: S[1] }, { label: '1978', data: d.e78, backgroundColor: S[2] }] },
+      options: { interaction: { mode: 'index', intersect: false }, scales: { x: axis(null, { grid: { display: false } }), y: axis('Average earnings', { ticks: { callback: v => fmt.short(v) }, beginAtZero: true }) } } });
+  } else { gc.data.labels = labels; gc.data.datasets[0].data = d.e74; gc.data.datasets[1].data = d.e75; gc.data.datasets[2].data = d.e78; gc.update(); }
+});
+mk('c_hist', { type: 'bar', data: { labels: histLabels(D.hist78), datasets: [{ label: 'Workers', data: D.hist78.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Earnings 1978', { grid: { display: false } }), y: axis(null) } } });
+const mx = Math.max(...D.scatter.map(p => Math.max(p[0], p[1])));
+mk('c_sc', { type: 'scatter', data: { datasets: [
+  { label: 'Workers', data: D.scatter.map(p => ({ x: p[0], y: p[1] })), backgroundColor: S[0] + '88', pointRadius: 3 },
+  { label: 'Same earnings', type: 'line', data: [{ x: 0, y: 0 }, { x: mx, y: mx }], borderColor: S[1], borderWidth: 2, borderDash: [6, 4], pointRadius: 0 }] },
+  options: { scales: { x: axis('Earnings 1975', { ticks: { callback: v => fmt.short(v) } }), y: axis('Earnings 1978', { ticks: { callback: v => fmt.short(v) } }) } } });
+mk('c_zero', { type: 'bar', data: { labels: ['1974', '1975', '1978'], datasets: [{ label: 'Zero earnings (%)', data: [D.zero.e74, D.zero.e75, D.zero.e78], backgroundColor: S[0] }] },
+  options: { plugins: { valueLabels: { show: true, format: v => v + '%' } }, scales: { x: axis(null, { grid: { display: false } }), y: axis(null, { beginAtZero: true, ticks: { callback: v => v + '%' } }) } } });
+mk('c_age', { type: 'bar', data: { labels: histLabels(D.age_hist), datasets: [{ label: 'Workers', data: D.age_hist.counts, backgroundColor: S[0] }] },
+  options: { scales: { x: axis('Age', { grid: { display: false } }), y: axis(null) } } });
+</script>
