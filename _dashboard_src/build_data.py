@@ -5,7 +5,7 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import r2_score, mean_squared_error, confusion_matrix, roc_auc_score, classification_report
 
-SITE = r"C:/Users/habib/OneDrive/Desktop/BOOTCAMP FILE/site/"
+SITE = r"C:/Users/habib/OneDrive/Desktop/BOOTCAMP FILE/docs/"
 OUT = r"C:/Users/habib/AppData/Local/Temp/claude/s/911010159744/scratchpad/data/"
 os.makedirs(OUT, exist_ok=True)
 

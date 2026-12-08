@@ -1,5 +1,5 @@
 import json, os
-SITE = "C:/Users/habib/OneDrive/Desktop/BOOTCAMP FILE/site/"
+SITE = "C:/Users/habib/OneDrive/Desktop/BOOTCAMP FILE/docs/"
 DATA = "C:/Users/habib/AppData/Local/Temp/claude/s/911010159744/scratchpad/data/"
 META = {
  "capstone-1": ("Capstone 1: Bright Automotive Prediction", "Does a customer's salary predict the price of the car they buy? Explore buyers, car makes and a simple price model.", "bright_automotive_company.csv"),
