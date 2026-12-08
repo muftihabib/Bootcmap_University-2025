@@ -4,6 +4,20 @@ Five data analysis and prediction projects, listed in the order they appear on t
 
 **Tools used:** Python, Jupyter Notebook, pandas, numpy, matplotlib, seaborn, scikit-learn.
 
+## About the Project
+
+This repository is a collection of five data analysis and prediction projects completed during the data science bootcamp. Each project follows the same workflow: load a real-world dataset, clean it, explore it with charts and statistics, build a machine learning model where it makes sense, and present the findings in an interactive dashboard.
+
+| Project | Type | What it answers |
+|---------|------|-----------------|
+| Capstone 1: Bright Automotive Prediction | Regression | Does salary predict the car a customer buys? |
+| Capstone 2: Airline Delay Cause | Regression and EDA | Why are US flights delayed? |
+| Labour Earning Prediction | Classification | How do education, age, race and marital status relate to earnings? |
+| Viva Credit Analysis | Classification | Who defaults on credit card payments? |
+| Zomato Country Analysis | EDA | Which cities, cuisines and ratings lead across countries? |
+
+**Skills shown:** data cleaning, outlier handling, exploratory data analysis, feature encoding and scaling, model building and evaluation, and dashboard presentation.
+
 ## Quick links
 
 | # | Project |
